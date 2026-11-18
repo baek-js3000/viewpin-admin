@@ -10,6 +10,7 @@ export const APIS: { key: string; label: string; vendor: string }[] = [
   { key: "kakao-search", label: "국내 장소 검색", vendor: "카카오" },
   { key: "naver-geocode", label: "국내 주소 검색", vendor: "네이버 클라우드" },
   { key: "naver-reverse", label: "국내 좌표 → 주소", vendor: "네이버 클라우드" },
+  { key: "open-meteo", label: "날씨 서버 경유(예비)", vendor: "Open-Meteo" },
 ];
 
 // 무료 한도. 업체마다 기준이 달라 확인한 것만 적음 (null = 업체 사이트에서 확인)
@@ -17,6 +18,7 @@ export const LIMITS: { label: string; apis: string[]; perDay: number | null; not
   { label: "Geoapify", apis: ["geoapify-search", "geoapify-reverse"], perDay: 3000, note: "무료 하루 3,000건(검색 + 좌표 → 주소 합계)" },
   { label: "카카오", apis: ["kakao-search"], perDay: null, note: "한도는 카카오 개발자 콘솔에서 확인" },
   { label: "네이버 클라우드", apis: ["naver-geocode", "naver-reverse"], perDay: null, note: "한도 · 요금은 네이버 클라우드 콘솔에서 확인" },
+  { label: "Open-Meteo(서버 경유)", apis: ["open-meteo"], perDay: 10000, note: "무료 하루 10,000건(IP 기준). 앱이 직접 연결하지 못할 때만 서버를 거쳐 세어짐 — 평소엔 0이 정상" },
 ];
 
 export const DAYS = 30;
