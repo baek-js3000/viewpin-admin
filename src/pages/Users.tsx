@@ -8,8 +8,24 @@ type User = {
   id: string; email: string; name: string; badge: string | null; created_at: string; last_sign_in_at: string | null;
   banned_until: string | null; providers: string[]; admin: boolean; posts: number; suspension: Suspension | null;
   paying?: boolean;
+  premium?: boolean; // 앱의 프리미엄 배지 (결제 중 또는 운영자 혜택)
+  managed?: { note: string; created_at: string } | null; // 운영자 관리 계정 (혜택을 줄 수 있음) — 사이트에만 보임
+  grant?: { until: string | null; reason: string; created_at: string } | null; // 운영자가 준 혜택 — 사이트에만 보임
 };
-type Filter = "all" | "suspended" | "inactive";
+type Filter = "all" | "suspended" | "inactive" | "managed" | "paying" | "premium";
+const GRANT_PERIODS: [number | null, string][] = [[30, "30일"], [90, "90일"], [365, "1년"], [null, "영구"]];
+const grantActive = (u: User) => !!u.grant && (!u.grant.until || Date.parse(u.grant.until) > Date.now());
+// 사이트에만 보이는 딱지: 운영자 관리 · 혜택 중 · 결제 중 (관리 계정이 혜택 없이 결제했으면 '관리' + '결제' 두 개)
+function PremiumTags({ u }: { u: User }) {
+  return (
+    <>
+      {u.managed && <span className="badge managed-badge">운영자 관리</span>}
+      {grantActive(u) && <span className="badge grant-badge">혜택{u.grant?.until ? ` ~${when(u.grant.until).slice(0, 10)}` : " 영구"}</span>}
+      {u.paying && <span className="badge paid-badge">결제 중</span>}
+      {!u.managed && !grantActive(u) && !u.paying && <span className="muted small">–</span>}
+    </>
+  );
+}
 const INACTIVE_DAYS: [number, string][] = [[365, "1년"], [730, "2년"]];
 // 장기 미접속(정리 대상): 운영자 · 결제 중이 아니고, 마지막 로그인(없으면 가입) 이 기간보다 오래됨
 const lastSeen = (u: User) => Date.parse(u.last_sign_in_at ?? u.created_at);
@@ -59,11 +75,18 @@ export default function UsersPage({ notify }: { notify: (m: string) => void }) {
   const list = useMemo(() => {
     const w = q.trim().toLowerCase();
     return users.filter((u) =>
-      (filter === "all" || (filter === "suspended" ? isBanned(u) : isInactive(u, days))) &&
+      (filter === "all" || (filter === "suspended" ? isBanned(u)
+        : filter === "inactive" ? isInactive(u, days)
+        : filter === "managed" ? !!u.managed
+        : filter === "paying" ? !!u.paying
+        : !!u.premium)) &&
       (!w || `${u.name} ${u.email} ${u.id}`.toLowerCase().includes(w)));
   }, [users, q, filter]);
   const bannedCount = users.filter(isBanned).length;
   const inactiveCount = users.filter((u) => isInactive(u, days)).length;
+  const managedCount = users.filter((u) => !!u.managed).length;
+  const payingCount = users.filter((u) => !!u.paying).length;
+  const premiumCount = users.filter((u) => !!u.premium).length;
 
   // 장기 미접속 미결제 계정 정리: 서버가 대상마다 다시 확인(운영자 · 결제 중 · 최근 접속은 건너뜀). 50명씩
   const cleanUp = async () => {
@@ -103,6 +126,9 @@ export default function UsersPage({ notify }: { notify: (m: string) => void }) {
           <button className={filter === "all" ? "chip on" : "chip"} onClick={() => setFilter("all")}>전체 <span className="muted">{users.length}</span></button>
           <button className={filter === "suspended" ? "chip on" : "chip"} onClick={() => setFilter("suspended")}>이용 제한 <span className="muted">{bannedCount}</span></button>
           <button className={filter === "inactive" ? "chip on" : "chip"} onClick={() => setFilter("inactive")}>장기 미접속(미결제) <span className="muted">{inactiveCount}</span></button>
+          <button className={filter === "managed" ? "chip on" : "chip"} onClick={() => setFilter("managed")}>운영자 관리 <span className="muted">{managedCount}</span></button>
+          <button className={filter === "paying" ? "chip on" : "chip"} onClick={() => setFilter("paying")}>결제 <span className="muted">{payingCount}</span></button>
+          <button className={filter === "premium" ? "chip on" : "chip"} onClick={() => setFilter("premium")}>프리미엄 전체 <span className="muted">{premiumCount}</span></button>
         </div>
       </div>
       {filter === "inactive" && (
@@ -124,18 +150,22 @@ export default function UsersPage({ notify }: { notify: (m: string) => void }) {
         {list.length > 0 && (
           <table>
             <thead>
-              <tr><th>이름</th><th>이메일</th><th>로그인</th><th>가입</th><th>최근 로그인</th><th className="num">게시물</th><th>결제</th><th>상태</th></tr>
+              <tr><th>이름</th><th>이메일</th><th>로그인</th><th>가입</th><th>최근 로그인</th><th className="num">게시물</th><th>프리미엄</th><th>상태</th></tr>
             </thead>
             <tbody>
               {list.map((u) => (
                 <tr key={u.id} className="clickable" onClick={() => setOpen(u)}>
-                  <td>{u.name || <span className="muted">(이름 없음)</span>}{u.badge === "official" && <span className="badge good-badge inline">공식</span>}</td>
+                  <td>
+                    {u.name || <span className="muted">(이름 없음)</span>}
+                    {u.badge === "official" && <span className="badge good-badge inline">공식</span>}
+                    {u.premium && <span className="badge premium-badge inline" title="앱에 보이는 프리미엄 배지">★ 프리미엄</span>}
+                  </td>
                   <td>{u.email || <span className="muted">–</span>}</td>
                   <td>{u.providers.map((p) => PROVIDER[p] ?? p).join(" · ")}</td>
                   <td>{when(u.created_at)}</td>
                   <td>{u.last_sign_in_at ? when(u.last_sign_in_at) : <span className="muted">–</span>}</td>
                   <td className="num">{u.posts}</td>
-                  <td>{u.paying ? <span className="badge good-badge">결제 중</span> : <span className="muted small">–</span>}</td>
+                  <td className="tags"><PremiumTags u={u} /></td>
                   <td>
                     {u.admin ? <span className="badge good-badge">운영자</span>
                       : isBanned(u) ? <span className="badge critical">이용 제한</span>
@@ -227,6 +257,8 @@ function UserDetail({ user, onClose, onChanged }: { user: User; onClose: () => v
             </div>
           )}
 
+          <PremiumBox user={user} busy={busy} run={run} />
+
           {user.admin ? (
             <p className="muted small">운영자 계정은 이용 제한할 수 없습니다.</p>
           ) : (
@@ -283,3 +315,59 @@ function UserDetail({ user, onClose, onChanged }: { user: User; onClose: () => v
     </div>
   );
 }
+
+// 프리미엄 · 운영자 관리 계정 · 혜택 (상세 창 안). 혜택은 운영자 관리 계정에만 줄 수 있음
+function PremiumBox({ user, busy, run }: { user: User; busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<void> }) {
+  const [note, setNote] = useState(user.managed?.note ?? "");
+  const [reason, setReason] = useState(user.grant?.reason ?? "");
+  const [days, setDays] = useState<number | null>(365);
+  const [confirmOut, setConfirmOut] = useState(false);
+  const active = grantActive(user);
+  return (
+    <div className="actions-box premium-box">
+      <div className="row" style={{ alignItems: "center" }}>
+        <strong className="small">프리미엄</strong>
+        {user.premium ? <span className="badge premium-badge">★ 앱에 배지 보임</span> : <span className="muted small">앱에 배지 없음</span>}
+        <span className="grow" />
+        <PremiumTags u={user} />
+      </div>
+      {!user.managed ? (
+        <>
+          <label className="small" htmlFor="managed-note"><strong>운영자 관리 계정으로 지정</strong><span className="muted"> — 지정한 계정에만 혜택을 줄 수 있습니다(사이트에만 보임)</span></label>
+          <input id="managed-note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="메모(선택) 예: 초기 테스터 · 피드백 많이 줌" />
+          <button disabled={busy} onClick={() => run({ action: "set_managed", user_id: user.id, managed: true, note: note.trim() }, "운영자 관리 계정으로 지정했습니다.")}>관리 계정으로 지정</button>
+        </>
+      ) : (
+        <>
+          <p className="small muted">관리 계정 · {when(user.managed.created_at)} 지정{user.managed.note ? ` · ${user.managed.note}` : ""}</p>
+          {active && user.grant && (
+            <p className="small">혜택 중 · {user.grant.until ? `${when(user.grant.until)}까지` : "영구"}{user.grant.reason ? ` · ${user.grant.reason}` : ""}</p>
+          )}
+          <label className="small" htmlFor="grant-reason"><strong>{active ? "혜택 기간 바꾸기" : "혜택 주기"}</strong><span className="muted"> — 유료 기능이 열리고 앱 이름 옆에 프리미엄 배지가 붙습니다</span></label>
+          <div className="row">
+            <span className="small muted" style={{ alignSelf: "center" }}>기간(오늘부터)</span>
+            {GRANT_PERIODS.map(([d, label]) => (
+              <button key={label} type="button" className={days === d ? "chip on" : "chip"} onClick={() => setDays(d)}>{label}</button>
+            ))}
+          </div>
+          <input id="grant-reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="사유(선택, 사이트에만 보임) 예: 초기 서포터" />
+          <div className="row">
+            <button className="primary" disabled={busy} onClick={() => run({ action: "grant", user_id: user.id, days, reason: reason.trim() }, active ? "혜택 기간을 바꿨습니다." : "혜택을 줬습니다.")}>{active ? "기간 바꾸기" : "혜택 주기"}</button>
+            {user.grant && <button disabled={busy} onClick={() => run({ action: "revoke_grant", user_id: user.id }, "혜택을 거뒀습니다.")}>혜택 거두기</button>}
+            <span className="grow" />
+            {!confirmOut ? (
+              <button className="danger-ghost" disabled={busy} onClick={() => setConfirmOut(true)}>관리 계정에서 빼기…</button>
+            ) : (
+              <>
+                <span className="small">혜택도 함께 거둡니다(결제는 그대로).</span>
+                <button disabled={busy} onClick={() => setConfirmOut(false)}>취소</button>
+                <button className="danger" disabled={busy} onClick={() => run({ action: "set_managed", user_id: user.id, managed: false }, "관리 계정에서 뺐습니다.")}>빼기</button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+

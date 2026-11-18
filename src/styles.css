@@ -233,3 +233,14 @@ tr.clickable:hover td { background: color-mix(in srgb, var(--accent) 6%, transpa
 td.wrap-cell { white-space: pre-wrap; min-width: 220px; max-width: 420px; word-break: break-word; }
 .inactive-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 12px 16px; }
 .inactive-bar .grow { flex: 1 1 220px; }
+
+/* 프리미엄 · 운영자 관리 딱지 (사이트에만 — 앱에는 프리미엄 배지 하나만 보임) */
+.badge.premium-badge { background: #c9930a; }
+.badge.managed-badge { background: #6366f1; }
+.badge.grant-badge { background: var(--good); }
+.badge.paid-badge { background: var(--accent); }
+td.tags .badge { margin-right: 4px; }
+.premium-box { margin-bottom: 12px; }
+.premium-box input { width: 100%; }
+.premium-box .badge { margin-left: 4px; }
+.premium-box .grow { flex: 1 1 auto; }
