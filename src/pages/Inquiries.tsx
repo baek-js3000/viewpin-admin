@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
 import { loadNames, when } from "../spots";
+import { loadReads, setRead } from "../inbox";
 
 type Inquiry = {
   id: string; user_id: string; reply_email: string; body: string; app_version: string;
@@ -9,12 +10,15 @@ type Inquiry = {
 };
 const REPLY_MAX = 2000;
 
-export default function InquiriesPage({ notify }: { notify: (m: string) => void }) {
+type Filter = "todo" | "new" | "done" | "all";
+
+export default function InquiriesPage({ notify, onInbox }: { notify: (m: string) => void; onInbox?: () => void }) {
   const [items, setItems] = useState<Inquiry[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [showDone, setShowDone] = useState(false);
+  const [filter, setFilter] = useState<Filter>("todo");
+  const [reads, setReads] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
@@ -35,8 +39,10 @@ export default function InquiriesPage({ notify }: { notify: (m: string) => void 
         : `보내지 못했습니다: ${error.message}`);
     }
     setDrafts((d) => ({ ...d, [i.id]: "" }));
+    await mark(i, true);
     notify("답변을 보냈습니다. 문의한 사람에게 푸시와 앱 알림이 갑니다.");
     await load();
+    onInbox?.();
   };
 
   const load = useCallback(async () => {
@@ -54,7 +60,9 @@ export default function InquiriesPage({ notify }: { notify: (m: string) => void 
       return;
     }
     const list = (data ?? []) as Inquiry[];
-    setNames(await loadNames(list.map((i) => i.user_id)));
+    const [n, rd] = await Promise.all([loadNames(list.map((i) => i.user_id)), loadReads("inquiry")]);
+    setNames(n);
+    setReads(rd);
     setItems(list);
     setError("");
     setLoading(false);
@@ -63,7 +71,37 @@ export default function InquiriesPage({ notify }: { notify: (m: string) => void 
   useEffect(() => { void load(); }, [load]);
 
   const open = useMemo(() => items.filter((i) => i.status === "open"), [items]);
-  const list = showDone ? items : open;
+  const fresh = useMemo(() => open.filter((i) => !reads.has(i.id)), [open, reads]);
+  const done = useMemo(() => items.filter((i) => i.status === "done"), [items]);
+  const list = filter === "todo" ? open : filter === "new" ? fresh : filter === "done" ? done : items;
+
+  const mark = async (i: Inquiry, read: boolean) => {
+    if (reads.has(i.id) === read) return;
+    const err = await setRead("inquiry", [i.id], read);
+    if (err) return notify(`읽음 표시를 저장하지 못했습니다: ${err}`);
+    setReads((prev) => {
+      const next = new Set(prev);
+      if (read) next.add(i.id); else next.delete(i.id);
+      return next;
+    });
+    onInbox?.();
+  };
+
+  // 처리 완료한 문의 삭제 (서버 RLS 도 처리 완료만 허용). 문의한 사람 앱의 '문의 답변' 알림도 사라짐
+  const remove = async (targets: Inquiry[]) => {
+    if (targets.length === 0) return;
+    const msg = targets.length === 1
+      ? "이 문의를 삭제할까요? 문의한 사람 앱의 답변 알림도 사라집니다."
+      : `처리 완료된 문의 ${targets.length}건을 모두 삭제할까요? 문의한 사람 앱의 답변 알림도 사라집니다.`;
+    if (!window.confirm(msg)) return;
+    const ids = targets.map((i) => i.id);
+    const { data, error } = await supabase.from("inquiries").delete().in("id", ids).eq("status", "done").select("id");
+    if (error) return notify(`삭제하지 못했습니다: ${error.message}`);
+    if (!data?.length) return notify("삭제하지 못했습니다. supabase/admin_inbox.sql 을 실행했는지 확인하십시오.");
+    await setRead("inquiry", ids, false);
+    notify(`문의 ${data.length}건을 삭제했습니다.`);
+    await load();
+  };
 
   const setStatus = async (i: Inquiry, status: "open" | "done") => {
     setBusy(i.id);
@@ -73,8 +111,10 @@ export default function InquiriesPage({ notify }: { notify: (m: string) => void 
       .eq("id", i.id);
     setBusy("");
     if (error) return notify(`바꾸지 못했습니다: ${error.message}`);
+    if (status === "done") await mark(i, true);
     notify(status === "done" ? "처리 완료로 바꿨습니다." : "처리 대기로 되돌렸습니다.");
     await load();
+    onInbox?.();
   };
 
   const mailto = (i: Inquiry) =>
@@ -86,23 +126,31 @@ export default function InquiriesPage({ notify }: { notify: (m: string) => void 
       <div className="section-head">
         <h1>문의</h1>
         <div className="actions">
-          <span className="muted small">처리 대기 {open.length}건 · 전체 {items.length}건</span>
-          <label className="small check">
-            <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> 처리한 문의도 보기
-          </label>
+          <div className="chips">
+            {([["todo", `확인 필요 ${open.length}`], ["new", `신규 ${fresh.length}`], ["done", `처리 완료 ${done.length}`], ["all", `전체 ${items.length}`]] as [Filter, string][]).map(([k, l]) => (
+              <button key={k} className={filter === k ? "chip on" : "chip"} onClick={() => setFilter(k)}>{l}</button>
+            ))}
+          </div>
+          {filter === "done" && done.length > 0 && (
+            <button className="danger-ghost" onClick={() => remove(done)}>처리 완료 모두 삭제</button>
+          )}
           <button className="ghost" onClick={load} disabled={loading}>{loading ? "불러오는 중…" : "새로고침"}</button>
         </div>
       </div>
       {error && <p className="error card">{error}</p>}
-      {!loading && !error && list.length === 0 && <p className="card muted empty">처리할 문의가 없습니다.</p>}
+      {!loading && !error && list.length === 0 && (
+        <p className="card muted empty">{filter === "done" ? "처리한 문의가 없습니다." : filter === "all" ? "문의가 없습니다." : "처리할 문의가 없습니다."}</p>
+      )}
 
       <div className="reports">
-        {list.map((i) => (
-          <article key={i.id} className={i.status === "done" ? "card inquiry is-done" : "card inquiry"}>
+        {list.map((i) => {
+          const unread = i.status === "open" && !reads.has(i.id);
+          return (
+          <article key={i.id} className={`card inquiry${i.status === "done" ? " is-done" : ""}${unread ? " is-unread" : ""}`}>
             <div className="report-head">
               <strong>{names[i.user_id] || "포토그래퍼"}</strong>
-              <span className={i.status === "done" ? "badge good-badge" : "badge warning"}>
-                {i.status === "done" ? "처리 완료" : "처리 대기"}
+              <span className={i.status === "done" ? "badge good-badge" : unread ? "badge critical" : "badge warning"}>
+                {i.status === "done" ? "처리 완료" : unread ? "신규" : "확인함 · 처리 중"}
               </span>
             </div>
             <div className="muted small">
@@ -118,7 +166,7 @@ export default function InquiriesPage({ notify }: { notify: (m: string) => void 
             ) : (
               <div className="reply-compose">
                 <textarea rows={3} maxLength={REPLY_MAX} placeholder="답변을 쓰면 문의한 사람에게 앱 알림 · 푸시로 갑니다"
-                  value={drafts[i.id] ?? ""} onChange={(e) => setDrafts((d) => ({ ...d, [i.id]: e.target.value }))} />
+                  value={drafts[i.id] ?? ""} onFocus={() => void mark(i, true)} onChange={(e) => setDrafts((d) => ({ ...d, [i.id]: e.target.value }))} />
                 <button className="primary" disabled={busy === i.id || !(drafts[i.id] ?? "").trim()} onClick={() => sendReply(i)}>
                   답변 보내기
                 </button>
@@ -131,14 +179,21 @@ export default function InquiriesPage({ notify }: { notify: (m: string) => void 
                 <span className="muted small">회신 이메일 없음</span>
               )}
               <span style={{ flex: 1 }} />
+              {i.status === "open" && (unread
+                ? <button className="ghost" onClick={() => mark(i, true)}>읽음으로 표시</button>
+                : <button className="ghost" onClick={() => mark(i, false)}>안 읽음으로</button>)}
               {i.status === "open" ? (
                 <button disabled={busy === i.id} onClick={() => setStatus(i, "done")}>처리 완료</button>
               ) : (
-                <button className="ghost" disabled={busy === i.id} onClick={() => setStatus(i, "open")}>처리 대기로</button>
+                <>
+                  <button className="ghost" disabled={busy === i.id} onClick={() => setStatus(i, "open")}>처리 대기로</button>
+                  <button className="danger-ghost" disabled={busy === i.id} onClick={() => remove([i])}>삭제</button>
+                </>
               )}
             </div>
           </article>
-        ))}
+          );
+        })}
       </div>
       <p className="muted small note">앱 메뉴 &gt; 문의에서 보낸 글입니다. 1년이 지나면 자동으로 지워집니다. 이메일로 온 문의는 메일함에서 확인하십시오.</p>
     </section>

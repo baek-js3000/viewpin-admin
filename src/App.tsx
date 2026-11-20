@@ -9,6 +9,7 @@ import UsersPage from "./pages/Users";
 import AnnouncementsPage from "./pages/Announcements";
 import StatsPage from "./pages/Stats";
 import ModerationLogPage from "./pages/ModerationLog";
+import { loadInboxCounts } from "./inbox";
 
 const isAdmin = (s: Session | null) => s?.user?.app_metadata?.role === "admin";
 
@@ -22,6 +23,8 @@ export default function App() {
   const [denied, setDenied] = useState("");
   const [tab, setTab] = useState<Tab>(tabFromHash);
   const [toast, setToast] = useState("");
+  const [inbox, setInbox] = useState({ reports: 0, inquiries: 0 }); // 신규(안 읽은) 신고 · 문의 수
+  const refreshInbox = () => { void loadInboxCounts().then(setInbox).catch(() => {}); };
 
   useEffect(() => {
     const handle = async (s: Session | null) => {
@@ -41,6 +44,14 @@ export default function App() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // 로그인했을 때 · 탭을 바꿀 때 · 1분마다 신규 수를 다시 셈
+  useEffect(() => {
+    if (!session) return;
+    refreshInbox();
+    const t = setInterval(refreshInbox, 60000);
+    return () => clearInterval(t);
+  }, [session, tab]);
 
   useEffect(() => {
     history.replaceState(null, "", tab === "stats" ? location.pathname : `#${tab}`);
@@ -80,7 +91,11 @@ export default function App() {
         <div className="brand"><img className="logo" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />ViewPin <span>관리자</span></div>
         <nav>
           {TABS.map(([k, label]) => (
-            <button key={k} className={tab === k ? "tab on" : "tab"} onClick={() => setTab(k)}>{label}</button>
+            <button key={k} className={tab === k ? "tab on" : "tab"} onClick={() => setTab(k)}>
+              {label}
+              {k === "reports" && inbox.reports > 0 && <span className="tab-count" title="신규 신고">{inbox.reports}</span>}
+              {k === "inquiries" && inbox.inquiries > 0 && <span className="tab-count" title="신규 문의">{inbox.inquiries}</span>}
+            </button>
           ))}
         </nav>
         <div className="me">
@@ -92,8 +107,8 @@ export default function App() {
         {tab === "stats" && <StatsPage go={setTab} />}
         {tab === "usage" && <UsagePage />}
         {tab === "posts" && <PostsPage notify={setToast} />}
-        {tab === "reports" && <ReportsPage notify={setToast} />}
-        {tab === "inquiries" && <InquiriesPage notify={setToast} />}
+        {tab === "reports" && <ReportsPage notify={setToast} onInbox={refreshInbox} />}
+        {tab === "inquiries" && <InquiriesPage notify={setToast} onInbox={refreshInbox} />}
         {tab === "users" && <UsersPage notify={setToast} />}
         {tab === "announcements" && <AnnouncementsPage notify={setToast} />}
         {tab === "log" && <ModerationLogPage />}

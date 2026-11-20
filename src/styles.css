@@ -244,3 +244,9 @@ td.tags .badge { margin-right: 4px; }
 .premium-box input { width: 100%; }
 .premium-box .badge { margin-left: 4px; }
 .premium-box .grow { flex: 1 1 auto; }
+
+/* 신고 · 문의 읽음 표시 (2026-11-20) */
+.tab-count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--critical); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.card.is-unread { box-shadow: inset 4px 0 0 var(--critical); }
+.reports li.unread .reason { font-weight: 700; }
+.section-head .actions .chips { margin-right: 4px; }
