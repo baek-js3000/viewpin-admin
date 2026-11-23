@@ -250,3 +250,12 @@ td.tags .badge { margin-right: 4px; }
 .card.is-unread { box-shadow: inset 4px 0 0 var(--critical); }
 .reports li.unread .reason { font-weight: 700; }
 .section-head .actions .chips { margin-right: 4px; }
+
+/* 사용 통계 */
+.feature-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-top: 12px; }
+.small-title { font-size: 15px; margin: 0 0 10px; }
+.hbar { display: grid; grid-template-columns: 9em 1fr 4em; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; }
+.hbar-label { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hbar-track { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
+.hbar-fill { display: block; height: 100%; border-radius: 4px; background: var(--series); }
+.hbar-value { text-align: right; font-variant-numeric: tabular-nums; }
