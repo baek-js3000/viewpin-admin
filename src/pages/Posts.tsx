@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
 import SpotDetail from "../SpotDetail";
-import { SPOT_COLUMNS, loadNames, thumbOf, when, type Spot } from "../spots";
+import { SPOT_COLUMNS, loadNames, regionName, thumbOf, when, type Spot } from "../spots";
 
 type Filter = "all" | "visible" | "hidden" | "reported";
+type View = "list" | "region" | "category"; // 앱 탐색처럼 지역 · 카테고리 타일로 보기 (2026-11-28)
 type Rep = { spot_id: string; reason: string; reporter_id: string; created_at: string; resolved_at: string | null };
 
 const PAGE = 60;
@@ -18,6 +19,9 @@ export default function PostsPage({ notify }: { notify: (m: string) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<Spot | null>(null);
+  const [view, setView] = useState<View>("list");
+  const [regionSel, setRegionSel] = useState<string | null>(null);
+  const [categorySel, setCategorySel] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -52,17 +56,35 @@ export default function PostsPage({ notify }: { notify: (m: string) => void }) {
 
   const nameOf = (id: string) => names[id] || "포토그래퍼";
 
-  const list = useMemo(() => {
+  // 상태 · 검색으로 거른 것 (지역 · 카테고리 타일의 개수도 이것 기준)
+  const base = useMemo(() => {
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return spots.filter((s) => {
       if (filter === "hidden" && !s.hidden_at) return false;
       if (filter === "visible" && s.hidden_at) return false;
       if (filter === "reported" && !repBy.has(s.id)) return false;
       if (!words.length) return true;
-      const text = [s.title, s.category, ...(s.tags ?? []), names[s.user_id] ?? "", s.id].join(" ").toLowerCase();
+      const text = [s.title, s.category, regionName(s), ...(s.tags ?? []), names[s.user_id] ?? "", s.id].join(" ").toLowerCase();
       return words.every((w) => text.includes(w));
     });
   }, [spots, q, filter, repBy, names]);
+
+  const list = useMemo(
+    () => base.filter((s) => (!regionSel || regionName(s) === regionSel) && (!categorySel || s.category === categorySel)),
+    [base, regionSel, categorySel],
+  );
+
+  // 지역 · 카테고리 타일: 이름 · 개수 · 대표 사진(가장 최근 게시물), 게시물 많은 순
+  const groups = useMemo(() => {
+    if (view === "list") return [];
+    const m = new Map<string, Spot[]>();
+    for (const s of list) {
+      const k = view === "region" ? regionName(s) : (s.category || "미분류");
+      m.set(k, [...(m.get(k) ?? []), s]);
+    }
+    return [...m.entries()].map(([name, ss]) => ({ name, count: ss.length, img: thumbOf(ss[0]) }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
+  }, [list, view]);
 
   const counts = {
     all: spots.length,
@@ -92,10 +114,40 @@ export default function PostsPage({ notify }: { notify: (m: string) => void }) {
         </div>
       </div>
 
-      {error && <p className="error card">{error}</p>}
-      {!loading && !error && list.length === 0 && <p className="card muted empty">해당하는 게시물이 없습니다.</p>}
+      <div className="toolbar">
+        <div className="chips" role="tablist" aria-label="보기">
+          {([["list", "게시물"], ["region", "지역별"], ["category", "카테고리별"]] as [View, string][]).map(([k, label]) => (
+            <button key={k} className={view === k ? "chip on" : "chip"} onClick={() => { setView(k); setShown(PAGE); }}>{label}</button>
+          ))}
+        </div>
+        {(regionSel || categorySel) && (
+          <div className="chips">
+            {regionSel && <button className="chip on" onClick={() => setRegionSel(null)} title="지역 거르기 풀기">지역: {regionSel} ✕</button>}
+            {categorySel && <button className="chip on" onClick={() => setCategorySel(null)} title="카테고리 거르기 풀기">카테고리: {categorySel} ✕</button>}
+          </div>
+        )}
+      </div>
 
-      <div className="post-grid">
+      {error && <p className="error card">{error}</p>}
+
+      {view !== "list" && (
+        <div className="group-grid">
+          {groups.map((g) => (
+            <button key={g.name} className="group-tile card" onClick={() => {
+              if (view === "region") setRegionSel(g.name); else setCategorySel(g.name);
+              setView("list");
+              setShown(PAGE);
+            }}>
+              {g.img && <img src={g.img} alt="" loading="lazy" />}
+              <span className="group-name">{g.name}</span>
+              <span className="group-count">{g.count}개</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {view === "list" && !loading && !error && list.length === 0 && <p className="card muted empty">해당하는 게시물이 없습니다.</p>}
+
+      {view === "list" && <div className="post-grid">
         {list.slice(0, shown).map((s) => {
           const n = repBy.get(s.id)?.length ?? 0;
           const img = thumbOf(s);
@@ -110,14 +162,14 @@ export default function PostsPage({ notify }: { notify: (m: string) => void }) {
               </div>
               <div className="post-meta">
                 <div className="post-title">{s.title || <span className="muted">(설명 없음)</span>}</div>
-                <div className="muted small">{s.category} · {nameOf(s.user_id)}</div>
+                <div className="muted small">{s.category} · {regionName(s)} · {nameOf(s.user_id)}</div>
                 <div className="muted small">{when(s.created_at)}</div>
               </div>
             </button>
           );
         })}
-      </div>
-      {list.length > shown && (
+      </div>}
+      {view === "list" && list.length > shown && (
         <div className="more"><button onClick={() => setShown(shown + PAGE)}>더 보기 ({list.length - shown})</button></div>
       )}
 

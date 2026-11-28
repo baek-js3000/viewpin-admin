@@ -5,9 +5,25 @@ export type Spot = {
   image_urls: string[]; thumb_urls: string[]; lat: number; lng: number;
   created_at: string; hidden_at: string | null; hidden_reason: string | null;
   area_radius_m?: number | null; // 구역 핀 반경(m), 없으면 정확한 위치
+  region?: string | null; // 앱이 정한 지역 (국내 시 · 군 이름 / 해외 'osaka@jp')
+  place?: { key?: string; en?: string; ko?: string } | null; // 해외 도시 이름
 };
 
-export const SPOT_COLUMNS = "id,user_id,title,category,tags,image_urls,thumb_urls,lat,lng,area_radius_m,created_at,hidden_at,hidden_reason";
+export const SPOT_COLUMNS = "id,user_id,title,category,tags,image_urls,thumb_urls,lat,lng,area_radius_m,region,place,created_at,hidden_at,hidden_reason";
+
+/** 지역 이름 (앱 탐색 탭과 같은 단위): 국내는 시 · 군, 해외는 도시(한국어 이름 → 영어) */
+export function regionName(s: Pick<Spot, "region" | "place">): string {
+  const p = s.place;
+  if (p?.ko) return p.ko;
+  if (p?.en) return p.en;
+  const r = (s.region ?? "").trim();
+  if (!r) return "미분류";
+  if (r.includes("@")) {
+    const city = r.split("@")[0];
+    return city.charAt(0).toUpperCase() + city.slice(1);
+  }
+  return r;
+}
 
 // 앱의 신고 사유와 같은 목록 (post_detail.dart _reportReasons)
 export const REASONS = ["스팸·광고", "부적절한 사진", "잘못된 위치·정보", "위험한 장소 안내", "저작권 침해", "기타"];

@@ -259,3 +259,13 @@ td.tags .badge { margin-right: 4px; }
 .hbar-track { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; }
 .hbar-fill { display: block; height: 100%; border-radius: 4px; background: var(--series); }
 .hbar-value { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 게시물: 지역 · 카테고리 타일 (앱 탐색 탭처럼 사진 위 이름) */
+.group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.group-tile { position: relative; padding: 0; aspect-ratio: 1.1; overflow: hidden; border: none; background: var(--card); cursor: pointer; }
+.group-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.group-tile::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .28); }
+.group-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 1;
+  color: #fff; font-size: 22px; font-weight: 700; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); padding: 0 8px; text-align: center; }
+.group-count { position: absolute; right: 8px; bottom: 8px; z-index: 1; color: #fff; font-size: 12px; font-weight: 600;
+  background: rgba(0, 0, 0, .45); border-radius: 999px; padding: 2px 8px; }
