@@ -64,8 +64,8 @@ p.error.card { background: var(--error-bg); }
 
 .shell { max-width: 1200px; margin: 0 auto; padding: 0 16px 48px; }
 .top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
-.top nav { display: flex; gap: 4px; flex: 1; }
-.tab { border: none; background: transparent; color: var(--text-2); }
+.top nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; min-width: 0; }
+.tab { border: none; background: transparent; color: var(--text-2); white-space: nowrap; }
 .tab.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 8px 8px 0 0; }
 .me { display: flex; gap: 10px; align-items: center; font-size: 13px; min-width: 0; }
 .me .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -269,3 +269,9 @@ td.tags .badge { margin-right: 4px; }
   color: #fff; font-size: 22px; font-weight: 700; text-shadow: 0 1px 6px rgba(0, 0, 0, .8); padding: 0 8px; text-align: center; }
 .group-count { position: absolute; right: 8px; bottom: 8px; z-index: 1; color: #fff; font-size: 12px; font-weight: 600;
   background: rgba(0, 0, 0, .45); border-radius: 999px; padding: 2px 8px; }
+
+/* 혜택 기간 다이얼 (1~12개월) */
+.month-dial { align-items: center; }
+.month-dial input[type=range] { flex: 1; min-width: 140px; accent-color: var(--accent); }
+.month-dial .month-value { min-width: 52px; text-align: center; }
+hr.soft { border: none; border-top: 1px solid var(--border); margin: 6px 0; }

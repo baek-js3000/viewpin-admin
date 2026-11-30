@@ -13,7 +13,6 @@ type User = {
   grant?: { until: string | null; reason: string; created_at: string } | null; // 운영자가 준 혜택 — 사이트에만 보임
 };
 type Filter = "all" | "suspended" | "inactive" | "managed" | "paying" | "premium";
-const GRANT_PERIODS: [number | null, string][] = [[30, "30일"], [90, "90일"], [365, "1년"], [null, "영구"]];
 const grantActive = (u: User) => !!u.grant && (!u.grant.until || Date.parse(u.grant.until) > Date.now());
 // 사이트에만 보이는 딱지: 운영자 관리 · 혜택 중 · 결제 중 (관리 계정이 혜택 없이 결제했으면 '관리' + '결제' 두 개)
 function PremiumTags({ u }: { u: User }) {
@@ -316,13 +315,16 @@ function UserDetail({ user, onClose, onChanged }: { user: User; onClose: () => v
   );
 }
 
-// 프리미엄 · 운영자 관리 계정 · 혜택 (상세 창 안). 혜택은 운영자 관리 계정에만 줄 수 있음
+// 프리미엄 · 운영자 관리 계정 · 혜택 (상세 창 안). 관리 계정 지정과 혜택은 따로 (2026-11-30)
 function PremiumBox({ user, busy, run }: { user: User; busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<void> }) {
   const [note, setNote] = useState(user.managed?.note ?? "");
   const [reason, setReason] = useState(user.grant?.reason ?? "");
-  const [days, setDays] = useState<number | null>(365);
+  const [months, setMonths] = useState(1); // 1~12개월 (오늘부터 달력 기준)
+  const [forever, setForever] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
   const active = grantActive(user);
+  const step = (d: number) => { setForever(false); setMonths((m) => Math.min(12, Math.max(1, m + d))); };
+  const untilText = (() => { const d = new Date(); d.setMonth(d.getMonth() + months); return d.toLocaleDateString("ko-KR"); })();
   return (
     <div className="actions-box premium-box">
       <div className="row" style={{ alignItems: "center" }}>
@@ -331,41 +333,51 @@ function PremiumBox({ user, busy, run }: { user: User; busy: boolean; run: (body
         <span className="grow" />
         <PremiumTags u={user} />
       </div>
+
+      {/* 혜택 (관리 계정이 아니어도) */}
+      {active && user.grant && (
+        <p className="small">혜택 중 · {user.grant.until ? `${when(user.grant.until)}까지` : "영구"}{user.grant.reason ? ` · ${user.grant.reason}` : ""}</p>
+      )}
+      <label className="small" htmlFor="grant-months"><strong>{active ? "혜택 기간 바꾸기" : "혜택 주기"}</strong><span className="muted"> — 유료 기능이 열리고 앱 이름 옆에 프리미엄 배지가 붙습니다</span></label>
+      <div className="row month-dial">
+        <button type="button" disabled={busy || (!forever && months <= 1)} onClick={() => step(-1)} aria-label="한 달 줄이기">−</button>
+        <input id="grant-months" type="range" min={1} max={12} step={1} value={months} disabled={forever}
+          onChange={(e) => { setForever(false); setMonths(Number(e.target.value)); }} />
+        <button type="button" disabled={busy || (!forever && months >= 12)} onClick={() => step(1)} aria-label="한 달 늘리기">+</button>
+        <strong className="month-value">{forever ? "영구" : `${months}개월`}</strong>
+        <span className="small muted">{forever ? "" : `오늘부터 ${untilText}까지`}</span>
+        <span className="grow" />
+        <button type="button" className={forever ? "chip on" : "chip"} onClick={() => setForever((f) => !f)}>영구</button>
+      </div>
+      <input id="grant-reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="사유(선택, 사이트에만 보임) 예: 베타 테스터 게시물 20개" />
+      <div className="row">
+        <button className="primary" disabled={busy} onClick={() => run({ action: "grant", user_id: user.id, months: forever ? null : months, reason: reason.trim() }, active ? "혜택 기간을 바꿨습니다." : "혜택을 줬습니다.")}>{active ? "기간 바꾸기" : "혜택 주기"}</button>
+        {user.grant && <button disabled={busy} onClick={() => run({ action: "revoke_grant", user_id: user.id }, "혜택을 거뒀습니다.")}>혜택 거두기</button>}
+      </div>
+
+      <hr className="soft" />
+      {/* 운영자 관리 계정 (표시 · 메모용, 혜택과 따로) */}
       {!user.managed ? (
         <>
-          <label className="small" htmlFor="managed-note"><strong>운영자 관리 계정으로 지정</strong><span className="muted"> — 지정한 계정에만 혜택을 줄 수 있습니다(사이트에만 보임)</span></label>
-          <input id="managed-note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="메모(선택) 예: 초기 테스터 · 피드백 많이 줌" />
-          <button disabled={busy} onClick={() => run({ action: "set_managed", user_id: user.id, managed: true, note: note.trim() }, "운영자 관리 계정으로 지정했습니다.")}>관리 계정으로 지정</button>
+          <label className="small" htmlFor="managed-note"><strong>운영자 관리 계정으로 지정</strong><span className="muted"> — 사이트에서 묶어 보기 위한 표시(혜택과 따로)</span></label>
+          <div className="row">
+            <input id="managed-note" className="grow" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="메모(선택) 예: 베타 테스터 · 피드백 많이 줌" />
+            <button disabled={busy} onClick={() => run({ action: "set_managed", user_id: user.id, managed: true, note: note.trim() }, "운영자 관리 계정으로 지정했습니다.")}>관리 계정으로 지정</button>
+          </div>
         </>
       ) : (
-        <>
-          <p className="small muted">관리 계정 · {when(user.managed.created_at)} 지정{user.managed.note ? ` · ${user.managed.note}` : ""}</p>
-          {active && user.grant && (
-            <p className="small">혜택 중 · {user.grant.until ? `${when(user.grant.until)}까지` : "영구"}{user.grant.reason ? ` · ${user.grant.reason}` : ""}</p>
+        <div className="row" style={{ alignItems: "center" }}>
+          <p className="small muted grow">관리 계정 · {when(user.managed.created_at)} 지정{user.managed.note ? ` · ${user.managed.note}` : ""}</p>
+          {!confirmOut ? (
+            <button className="danger-ghost" disabled={busy} onClick={() => setConfirmOut(true)}>관리 계정에서 빼기…</button>
+          ) : (
+            <>
+              <span className="small">혜택은 그대로 둡니다.</span>
+              <button disabled={busy} onClick={() => setConfirmOut(false)}>취소</button>
+              <button className="danger" disabled={busy} onClick={() => run({ action: "set_managed", user_id: user.id, managed: false }, "관리 계정에서 뺐습니다.")}>빼기</button>
+            </>
           )}
-          <label className="small" htmlFor="grant-reason"><strong>{active ? "혜택 기간 바꾸기" : "혜택 주기"}</strong><span className="muted"> — 유료 기능이 열리고 앱 이름 옆에 프리미엄 배지가 붙습니다</span></label>
-          <div className="row">
-            <span className="small muted" style={{ alignSelf: "center" }}>기간(오늘부터)</span>
-            {GRANT_PERIODS.map(([d, label]) => (
-              <button key={label} type="button" className={days === d ? "chip on" : "chip"} onClick={() => setDays(d)}>{label}</button>
-            ))}
-          </div>
-          <input id="grant-reason" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="사유(선택, 사이트에만 보임) 예: 초기 서포터" />
-          <div className="row">
-            <button className="primary" disabled={busy} onClick={() => run({ action: "grant", user_id: user.id, days, reason: reason.trim() }, active ? "혜택 기간을 바꿨습니다." : "혜택을 줬습니다.")}>{active ? "기간 바꾸기" : "혜택 주기"}</button>
-            {user.grant && <button disabled={busy} onClick={() => run({ action: "revoke_grant", user_id: user.id }, "혜택을 거뒀습니다.")}>혜택 거두기</button>}
-            <span className="grow" />
-            {!confirmOut ? (
-              <button className="danger-ghost" disabled={busy} onClick={() => setConfirmOut(true)}>관리 계정에서 빼기…</button>
-            ) : (
-              <>
-                <span className="small">혜택도 함께 거둡니다(결제는 그대로).</span>
-                <button disabled={busy} onClick={() => setConfirmOut(false)}>취소</button>
-                <button className="danger" disabled={busy} onClick={() => run({ action: "set_managed", user_id: user.id, managed: false }, "관리 계정에서 뺐습니다.")}>빼기</button>
-              </>
-            )}
-          </div>
-        </>
+        </div>
       )}
     </div>
   );
