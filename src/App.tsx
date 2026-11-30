@@ -10,12 +10,13 @@ import UsersPage from "./pages/Users";
 import AnnouncementsPage from "./pages/Announcements";
 import StatsPage from "./pages/Stats";
 import ModerationLogPage from "./pages/ModerationLog";
+import LaunchPromoPage from "./pages/LaunchPromo";
 import { loadInboxCounts } from "./inbox";
 
 const isAdmin = (s: Session | null) => s?.user?.app_metadata?.role === "admin";
 
-type Tab = "stats" | "features" | "usage" | "posts" | "reports" | "inquiries" | "users" | "announcements" | "log";
-const TABS: [Tab, string][] = [["stats", "현황"], ["features", "사용 통계"], ["usage", "API 호출량"], ["posts", "게시물"], ["reports", "신고"], ["inquiries", "문의"], ["users", "사용자"], ["announcements", "공지"], ["log", "조치 기록"]];
+type Tab = "stats" | "features" | "usage" | "posts" | "reports" | "inquiries" | "users" | "announcements" | "log" | "promo";
+const TABS: [Tab, string][] = [["stats", "현황"], ["features", "사용 통계"], ["usage", "API 호출량"], ["posts", "게시물"], ["reports", "신고"], ["inquiries", "문의"], ["users", "사용자"], ["announcements", "공지"], ["log", "조치 기록"], ["promo", "출시 혜택"]];
 const tabFromHash = (): Tab => (TABS.find(([k]) => `#${k}` === location.hash)?.[0] ?? "stats");
 
 export default function App() {
@@ -114,6 +115,7 @@ export default function App() {
         {tab === "users" && <UsersPage notify={setToast} />}
         {tab === "announcements" && <AnnouncementsPage notify={setToast} />}
         {tab === "log" && <ModerationLogPage />}
+        {tab === "promo" && <LaunchPromoPage notify={setToast} />}
       </main>
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
