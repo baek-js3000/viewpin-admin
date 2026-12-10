@@ -9,7 +9,8 @@ const GROUPS: { title: string; items: [string, string][] }[] = [
   { title: "하단 탭", items: [["tab_explore", "탐색"], ["tab_map", "지도"], ["tab_plan", "계획"], ["tab_feed", "피드"], ["tab_profile", "프로필"]] },
   { title: "게시물", items: [["post_view", "게시물 보기"], ["post_upload", "게시물 올리기"], ["area_pin", "구역 핀으로 올림"], ["search", "검색"], ["map_search", "지도 검색"], ["route", "길찾기 (한 곳)"]] },
   { title: "소통", items: [["like", "좋아요"], ["bookmark", "북마크"], ["follow", "팔로우"]] },
-  { title: "지도 · 빛 · 날씨", items: [["sun_line", "태양 방향선"], ["moon_line", "달 방향선"], ["sun_moon_position", "해 · 달 위치"], ["weather", "날씨 펼치기"], ["nearby_range", "게시물 지도 3 · 5km"]] },
+  { title: "지도 · 빛 · 날씨", items: [["sun_line", "태양 방향선"], ["moon_line", "달 방향선"], ["sun_moon_position", "해 · 달 · 은하수 위치"], ["light_detail", "위치 패널 자세히(은하수 · 고도)"], ["weather", "날씨 펼치기"], ["nearby_range", "게시물 지도 3 · 5km"]] },
+  { title: "촬영 조건 (프리미엄)", items: [["shoot_score_day", "점수 날짜 고르기 · 좋은 날"], ["shoot_alert_on", "좋은 날 알림 켜기"], ["shoot_alert_open", "좋은 날 알림 눌러 열기"]] },
   { title: "출사 계획", items: [["plan_created", "계획 만들기"], ["pin_created", "핀 만들기"], ["add_to_plan", "게시물 → 계획에 추가"], ["plan_map", "계획 지도"], ["multi_route", "여러 곳 길찾기"], ["visit_record", "다녀옴 기록"], ["share_pin", "공유 핀으로 전환"]] },
 ];
 const PERIODS = [7, 30, 90] as const;

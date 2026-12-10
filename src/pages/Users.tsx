@@ -305,6 +305,7 @@ function UserDetail({ user, onClose, onChanged }: { user: User; onClose: () => v
               {err && <p className="error small">{err}</p>}
             </div>
           )}
+          {!user.admin && <WithdrawBox user={user} busy={busy} run={run} />}
         </div>
       </div>
       {spot && (
@@ -383,3 +384,32 @@ function PremiumBox({ user, busy, run }: { user: User; busy: boolean; run: (body
   );
 }
 
+
+// 회원 탈퇴시키기 (2026-12-10): 사용자 요청(메일 등)을 받아 운영자가 대신 탈퇴 — 앱 탈퇴와 같은 순서(사진 → 게시물 → 계정)로 지움, 되돌릴 수 없음
+function WithdrawBox({ user, busy, run }: { user: User; busy: boolean; run: (body: Record<string, unknown>, done: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const key = user.email || user.id;
+  return (
+    <div className="actions-box">
+      <strong className="small">회원 탈퇴</strong>
+      <span className="muted small">본인이 탈퇴를 요청했을 때(가입한 이메일로 온 요청 등). 게시물 · 사진 · 프로필 · 소셜 기록 · 계정에 저장한 계획까지 모두 지워지고 되돌릴 수 없습니다.</span>
+      {user.paying && <span className="error small">결제 중인 계정입니다. 스토어 구독은 사용자가 스토어에서 직접 해지해야 합니다.</span>}
+      {!open ? (
+        <button className="danger-ghost" disabled={busy} onClick={() => setOpen(true)}>탈퇴시키기…</button>
+      ) : (
+        <div className="confirm">
+          <p className="small">확인을 위해 <b className="mono">{key}</b> 를 그대로 입력하십시오.</p>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={key} />
+          <div className="row" style={{ marginTop: 8 }}>
+            <button disabled={busy} onClick={() => { setOpen(false); setTyped(""); }}>취소</button>
+            <button className="danger" disabled={busy || typed.trim() !== key}
+              onClick={() => run({ action: "delete_user", user_id: user.id }, "회원 탈퇴 처리했습니다.")}>
+              {busy ? "지우는 중…" : "탈퇴시키기"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
