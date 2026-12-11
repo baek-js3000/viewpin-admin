@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase";
 import SpotDetail from "../SpotDetail";
-import { REASON_MAX, SPOT_COLUMNS, thumbOf, when, type Spot } from "../spots";
+import { REASON_MAX, SPOT_COLUMNS, thumbOf, when, day, type Spot } from "../spots";
 
 type Suspension = { reason: string; until: string | null; created_at: string; hid_posts: boolean };
 type User = {
@@ -19,7 +19,7 @@ function PremiumTags({ u }: { u: User }) {
   return (
     <>
       {u.managed && <span className="badge managed-badge">운영자 관리</span>}
-      {grantActive(u) && <span className="badge grant-badge">혜택{u.grant?.until ? ` ~${when(u.grant.until).slice(0, 10)}` : " 영구"}</span>}
+      {grantActive(u) && <span className="badge grant-badge">혜택{u.grant?.until ? ` ~${day(u.grant.until)}` : " 영구"}</span>}
       {u.paying && <span className="badge paid-badge">결제 중</span>}
       {!u.managed && !grantActive(u) && !u.paying && <span className="muted small">–</span>}
     </>

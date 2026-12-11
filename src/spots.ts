@@ -30,6 +30,10 @@ export const REASONS = ["스팸·광고", "부적절한 사진", "잘못된 위�
 
 export const thumbOf = (s: Pick<Spot, "thumb_urls" | "image_urls">) => s.thumb_urls?.[0] || s.image_urls?.[0] || "";
 
+/** 날짜만 (예: 2027. 1. 11.) — when(...).slice 로 자르면 두 자리 날짜가 잘렸음 */
+export const day = (iso: string) =>
+  new Date(iso).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric" });
+
 export const when = (iso: string) =>
   new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "medium", timeStyle: "short" });
 
