@@ -230,6 +230,8 @@ tr.clickable:hover td { background: color-mix(in srgb, var(--accent) 6%, transpa
 .reply-box { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; margin: 4px 0 6px; }
 .reply-compose { display: grid; gap: 8px; margin: 4px 0 6px; }
 .reply-compose .row button { padding: 7px 14px; }
+.inquiry-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.inquiry-photos img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; display: block; }
 td.wrap-cell { white-space: pre-wrap; min-width: 220px; max-width: 420px; word-break: break-word; }
 .inactive-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 12px 16px; }
 .inactive-bar .grow { flex: 1 1 220px; }

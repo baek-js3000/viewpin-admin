@@ -8,6 +8,7 @@ type Inquiry = {
   status: "open" | "done"; created_at: string; handled_at: string | null;
   reply?: string; replied_at?: string | null;
   ack?: string; acked_at?: string | null;
+  photos?: string[]; // 첨부 사진 경로 (비공개 버킷 inquiry-files)
 };
 const REPLY_MAX = 2000;
 
@@ -22,6 +23,7 @@ export default function InquiriesPage({ notify, onInbox }: { notify: (m: string)
   const [reads, setReads] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({}); // 경로 → 1시간짜리 서명 주소
 
   // 답변 보내기 → 문의한 사람에게 푸시 · 앱 알림(서버 트리거)
   //  확인 답변(ack): 처리 대기 그대로 / 처리 완료 답변(reply): 처리 완료로
@@ -52,7 +54,7 @@ export default function InquiriesPage({ notify, onInbox }: { notify: (m: string)
     setLoading(true);
     const { data, error } = await supabase
       .from("inquiries")
-      .select("id,user_id,reply_email,body,app_version,status,created_at,handled_at,reply,replied_at,ack,acked_at")
+      .select("id,user_id,reply_email,body,app_version,status,created_at,handled_at,reply,replied_at,ack,acked_at,photos")
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) {
@@ -63,9 +65,15 @@ export default function InquiriesPage({ notify, onInbox }: { notify: (m: string)
       return;
     }
     const list = (data ?? []) as Inquiry[];
-    const [n, rd] = await Promise.all([loadNames(list.map((i) => i.user_id)), loadReads("inquiry")]);
+    const paths = list.flatMap((i) => i.photos ?? []);
+    const [n, rd, signed] = await Promise.all([
+      loadNames(list.map((i) => i.user_id)),
+      loadReads("inquiry"),
+      paths.length ? supabase.storage.from("inquiry-files").createSignedUrls(paths, 3600) : Promise.resolve({ data: [] }),
+    ]);
     setNames(n);
     setReads(rd);
+    setPhotoUrls(Object.fromEntries((signed.data ?? []).filter((x) => x.signedUrl && x.path).map((x) => [x.path!, x.signedUrl as string])));
     setItems(list);
     setError("");
     setLoading(false);
@@ -94,8 +102,8 @@ export default function InquiriesPage({ notify, onInbox }: { notify: (m: string)
   const remove = async (targets: Inquiry[]) => {
     if (targets.length === 0) return;
     const msg = targets.length === 1
-      ? "이 문의를 삭제할까요? 문의한 사람 앱의 답변 알림도 사라집니다."
-      : `처리 완료된 문의 ${targets.length}건을 모두 삭제할까요? 문의한 사람 앱의 답변 알림도 사라집니다.`;
+      ? "이 문의를 삭제할까요? 첨부 사진과 문의한 사람 앱의 답변 알림도 사라집니다."
+      : `처리 완료된 문의 ${targets.length}건을 모두 삭제할까요? 첨부 사진과 문의한 사람 앱의 답변 알림도 사라집니다.`;
     if (!window.confirm(msg)) return;
     const ids = targets.map((i) => i.id);
     const { data, error } = await supabase.from("inquiries").delete().in("id", ids).eq("status", "done").select("id");
@@ -161,6 +169,13 @@ export default function InquiriesPage({ notify, onInbox }: { notify: (m: string)
               {i.handled_at && ` · 처리 ${when(i.handled_at)}`}
             </div>
             <p className="inquiry-body">{i.body}</p>
+            {!!i.photos?.length && (
+              <div className="inquiry-photos">
+                {i.photos.map((path) => photoUrls[path]
+                  ? <a key={path} href={photoUrls[path]} target="_blank" rel="noreferrer"><img src={photoUrls[path]} alt="첨부 사진" loading="lazy" /></a>
+                  : <span key={path} className="muted small">사진을 불러오지 못했습니다</span>)}
+              </div>
+            )}
             {i.ack && (
               <div className="reply-box">
                 <div className="small muted">보낸 확인 답변 · {i.acked_at ? when(i.acked_at) : ""}</div>
@@ -211,7 +226,7 @@ export default function InquiriesPage({ notify, onInbox }: { notify: (m: string)
           );
         })}
       </div>
-      <p className="muted small note">앱 메뉴 &gt; 문의에서 보낸 글입니다. 1년이 지나면 자동으로 지워집니다. 이메일로 온 문의는 메일함에서 확인하십시오.</p>
+      <p className="muted small note">앱 메뉴 &gt; 문의에서 보낸 글입니다. 1년이 지나면 첨부 사진과 함께 자동으로 지워집니다(삭제할 때도 사진까지). 이메일로 온 문의는 메일함에서 확인하십시오.</p>
     </section>
   );
 }
