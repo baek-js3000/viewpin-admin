@@ -65,23 +65,24 @@ export default function UsagePage() {
         {LIMITS.map((g) => {
           const calls = sum(today, g.apis);
           const errs = sum(today, g.apis, "errors");
-          const ratio = g.perDay ? calls / g.perDay : null;
+          const month = monthSum(g.apis);
+          const ratio = g.perMonth ? month / g.perMonth : g.perDay ? calls / g.perDay : null;
           const level = ratio == null ? "" : ratio >= 0.9 ? "critical" : ratio >= 0.7 ? "warning" : "good";
           return (
             <div className="card tile" key={g.label}>
               <div className="tile-label">{g.label} · 오늘</div>
               <div className="tile-value">{fmt(calls)}<span>건</span></div>
               {ratio != null && (
-                <div className="meter" aria-label={`무료 한도의 ${Math.round(ratio * 100)}%`}>
+                <div className="meter" aria-label={`한도의 ${Math.round(ratio * 100)}%`}>
                   <div className={`meter-fill ${level}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
                 </div>
               )}
               <div className="tile-sub">
-                {ratio != null ? `무료 한도 ${fmt(g.perDay!)}건의 ${Math.round(ratio * 100)}%` : g.note}
+                {ratio != null ? `${g.perMonth ? "한 달" : "무료 하루"} 한도 ${fmt(g.perMonth ?? g.perDay!)}건의 ${Math.round(ratio * 100)}%` : g.note}
                 {level === "critical" && <strong className="status critical"> ▲ 한도 임박</strong>}
                 {level === "warning" && <strong className="status warning"> ● 주의</strong>}
               </div>
-              <div className="tile-sub muted">이번 달 {fmt(monthSum(g.apis))}건{errs ? ` · 오늘 실패 ${fmt(errs)}건` : ""}</div>
+              <div className="tile-sub muted">이번 달 {fmt(month)}건{errs ? ` · 오늘 실패 ${fmt(errs)}건` : ""}</div>
             </div>
           );
         })}
@@ -149,9 +150,9 @@ export default function UsagePage() {
       )}
 
       <p className="muted small note">
-        geo 함수가 외부 API 를 부른 횟수입니다(배포한 날부터 쌓임, API 이름 · 날짜 · 횟수만 저장).
+        서버 함수가 외부 API 를 부른 횟수입니다(배포한 날부터 쌓임, API 이름 · 날짜 · 횟수만 저장).
         업체의 과금 단위와 다를 수 있으니 요금은 각 업체 콘솔을 기준으로 보십시오.
-        네이버 지도 표시 · Open-Meteo 날씨는 앱이 직접 불러 여기에 없습니다.
+        Open-Meteo 는 업체가 알려 준 호출 수입니다(핀 점수 한 번이 약 13건). 빌드 76까지의 앱은 날씨를 직접 불러 여기에 없고, 네이버 지도 표시도 없습니다.
       </p>
     </section>
   );
