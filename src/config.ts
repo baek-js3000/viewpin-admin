@@ -13,18 +13,12 @@ export const APIS: { key: string; label: string; vendor: string }[] = [
   { key: "open-meteo", label: "날씨 · 물때", vendor: "Open-Meteo" },
 ];
 
-// 한도(하루 또는 한 달). 업체마다 기준이 달라 확인한 것만 적음 (null = 업체 사이트에서 확인)
-export const LIMITS: { label: string; apis: string[]; perDay: number | null; perMonth?: number; note: string }[] = [
-  { label: "Geoapify", apis: ["geoapify-search", "geoapify-reverse"], perDay: 3000, note: "무료 하루 3,000건(검색 + 좌표 → 주소 합계)" },
-  { label: "카카오", apis: ["kakao-search"], perDay: null, note: "한도는 카카오 개발자 콘솔에서 확인" },
-  { label: "네이버 클라우드", apis: ["naver-geocode", "naver-reverse"], perDay: null, note: "한도 · 요금은 네이버 클라우드 콘솔에서 확인" },
-  // 유료 Standard. 경고(70% · 90%) · 하루 상한은 supabase/weather_usage.sql — 요금제를 올리면 같이 고칠 것
-  { label: "Open-Meteo", apis: ["open-meteo"], perDay: null, perMonth: 1_000_000, note: "" },
+// 호출량 칸 (service = api_plans.service). 한도 · 요금제는 여기가 아니라 서버 표 api_plans(../photo_spot_map/supabase/api_plans.sql) 한 곳
+export const SERVICES: { service: string; label: string; apis: string[] }[] = [
+  { service: "geoapify", label: "Geoapify", apis: ["geoapify-search", "geoapify-reverse"] },
+  { service: "kakao", label: "카카오", apis: ["kakao-search"] },
+  { service: "naver", label: "네이버 클라우드", apis: ["naver-geocode", "naver-reverse"] },
+  { service: "open-meteo", label: "Open-Meteo", apis: ["open-meteo"] },
 ];
 
 export const DAYS = 31; // 이번 달 합계가 1일부터 다 들어가게
-
-// Supabase 무료 요금제 한도 (Pro 로 올리면 바꿀 것). 저장 용량 칸의 기준
-export const PLAN_LABEL = "무료 요금제";
-export const PHOTO_LIMIT_BYTES = 1024 ** 3; // 사진(Storage) 1GB
-export const DB_LIMIT_BYTES = 500 * 1024 ** 2; // DB 500MB

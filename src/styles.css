@@ -77,7 +77,11 @@ h2 { font-size: 17px; margin: 0; }
 .note { margin-top: 20px; max-width: 760px; }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 28px; }
-.tile-label { color: var(--text-2); font-size: 13px; }
+.tile-label { color: var(--text-2); font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tile-label:has(.plan) { min-height: 26px; }
+.tile-label > span { white-space: nowrap; }
+.tile-label .plan { color: var(--text); font-size: 13px; font-weight: 600; }
+.tile-label select.plan { padding: 2px 6px; }
 .tile-value { font-size: 32px; font-weight: 700; letter-spacing: -.02em; margin: 2px 0 8px; font-variant-numeric: tabular-nums; }
 .tile-value span { font-size: 15px; font-weight: 500; color: var(--text-2); margin-left: 3px; }
 .tile-sub { font-size: 13px; color: var(--text-2); margin-top: 4px; }

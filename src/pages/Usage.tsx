@@ -1,12 +1,33 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, kstDay } from "../supabase";
-import { APIS, DAYS, DB_LIMIT_BYTES, LIMITS, PHOTO_LIMIT_BYTES, PLAN_LABEL } from "../config";
+import { APIS, DAYS, SERVICES } from "../config";
 
 type Row = { day: string; api: string; calls: number; errors: number };
+type Plan = {
+  service: string; plan: string; label: string; active: boolean;
+  per_day: number | null; per_month: number | null; photo_bytes: number | null; db_bytes: number | null;
+};
 type Storage = { photo_bytes: number; photo_count: number; db_bytes: number };
 const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)}GB` : `${(b / 1024 ** 2).toFixed(1)}MB`);
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
+const levelOf = (ratio: number) => (ratio >= 0.9 ? "critical" : ratio >= 0.7 ? "warning" : "good");
+
+function Meter({ ratio, text }: { ratio: number; text: string }) {
+  const level = levelOf(ratio);
+  return (
+    <>
+      <div className="meter" aria-hidden>
+        <div className={`meter-fill ${level}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
+      </div>
+      <div className="tile-sub">
+        {text} {Math.round(ratio * 100)}%
+        {level === "critical" && <strong className="status critical"> ▲ 한도 임박</strong>}
+        {level === "warning" && <strong className="status warning"> ● 주의</strong>}
+      </div>
+    </>
+  );
+}
 
 export default function UsagePage() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -14,11 +35,36 @@ export default function UsagePage() {
   const [loading, setLoading] = useState(true);
   const [table, setTable] = useState(false);
   const [storage, setStorage] = useState<Storage | null>(null);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [planError, setPlanError] = useState("");
 
   const days = useMemo(() => Array.from({ length: DAYS }, (_, i) => kstDay(i - DAYS + 1)), []);
   const today = days[days.length - 1];
 
+  const readPlans = useCallback(async () => {
+    const { data, error } = await supabase.from("api_plans").select("*").order("sort");
+    if (error) setPlanError(`요금제를 불러오지 못했습니다: ${error.message}`);
+    else setPlans(data as Plan[]);
+  }, []);
+
+  // 저장된 요금제를 먼저 보이고, 서버가 지금 요금제를 다시 알아내면(Supabase · Open-Meteo) 새로 읽음
+  const checkPlans = useCallback(async () => {
+    setPlanError("");
+    await readPlans();
+    const { data, error } = await supabase.functions.invoke("admin-users", { body: { action: "plans" } });
+    if (error || data?.unknown?.length) setPlanError("지금 요금제를 확인하지 못해 마지막으로 확인한 요금제로 표시합니다.");
+    if (!error) await readPlans();
+  }, [readPlans]);
+
+  const choosePlan = async (service: string, plan: string) => {
+    setPlanError("");
+    const { error } = await supabase.rpc("admin_set_api_plan", { p_service: service, p_plan: plan });
+    if (error) setPlanError(`요금제를 바꾸지 못했습니다: ${error.message}`);
+    await readPlans();
+  };
+
   const load = useCallback(async () => {
+    void checkPlans();
     setLoading(true);
     // 저장 용량 (실패해도 호출량은 그대로)
     supabase.rpc("admin_storage_usage").then(({ data }) => {
@@ -39,7 +85,7 @@ export default function UsagePage() {
     }
     setError("");
     setRows((data ?? []) as Row[]);
-  }, [days]);
+  }, [days, checkPlans]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -49,6 +95,9 @@ export default function UsagePage() {
   const monthStart = today.slice(0, 8) + "01";
   const monthSum = (apis: string[]) =>
     rows.filter((r) => r.day >= monthStart && apis.includes(r.api)).reduce((t, r) => t + r.calls, 0);
+
+  const active = (service: string) => plans.find((p) => p.service === service && p.active);
+  const supa = active("supabase");
 
   return (
     <section>
@@ -60,54 +109,46 @@ export default function UsagePage() {
         </div>
       </div>
       {error && <p className="error card">{error}</p>}
+      {planError && <p className="error card">{planError}</p>}
 
       <div className="tiles">
-        {LIMITS.map((g) => {
+        {SERVICES.map((g) => {
           const calls = sum(today, g.apis);
           const errs = sum(today, g.apis, "errors");
           const month = monthSum(g.apis);
-          const ratio = g.perMonth ? month / g.perMonth : g.perDay ? calls / g.perDay : null;
-          const level = ratio == null ? "" : ratio >= 0.9 ? "critical" : ratio >= 0.7 ? "warning" : "good";
+          const plan = active(g.service);
+          // 하루 · 한 달 한도가 둘 다 있으면 더 많이 찬 쪽
+          const [quota] = [
+            { per: "하루", used: calls, limit: plan?.per_day },
+            { per: "한 달", used: month, limit: plan?.per_month },
+          ].flatMap((q) => (q.limit ? [{ ...q, limit: q.limit, ratio: q.used / q.limit }] : [])).sort((x, y) => y.ratio - x.ratio);
           return (
-            <div className="card tile" key={g.label}>
-              <div className="tile-label">{g.label} · 오늘</div>
+            <div className="card tile" key={g.service}>
+              <div className="tile-label"><span>{g.label} · 오늘</span><PlanPicker service={g.service} plans={plans} onPick={choosePlan} /></div>
               <div className="tile-value">{fmt(calls)}<span>건</span></div>
-              {ratio != null && (
-                <div className="meter" aria-label={`한도의 ${Math.round(ratio * 100)}%`}>
-                  <div className={`meter-fill ${level}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
-                </div>
-              )}
-              <div className="tile-sub">
-                {ratio != null ? `${g.perMonth ? "한 달" : "무료 하루"} 한도 ${fmt(g.perMonth ?? g.perDay!)}건의 ${Math.round(ratio * 100)}%` : g.note}
-                {level === "critical" && <strong className="status critical"> ▲ 한도 임박</strong>}
-                {level === "warning" && <strong className="status warning"> ● 주의</strong>}
-              </div>
+              {quota && <Meter ratio={quota.ratio} text={`${quota.per} 한도 ${fmt(quota.limit)}건의`} />}
               <div className="tile-sub muted">이번 달 {fmt(month)}건{errs ? ` · 오늘 실패 ${fmt(errs)}건` : ""}</div>
             </div>
           );
         })}
       </div>
 
-      {storage && (
+      {storage && supa && (
         <div className="tiles">
           {([
-            ["사진 저장 용량", storage.photo_bytes, PHOTO_LIMIT_BYTES, `사진 ${fmt(storage.photo_count)}개 (원본 + 목록용)`],
-            ["DB 크기", storage.db_bytes, DB_LIMIT_BYTES, "게시물 · 프로필 · 알림 등"],
-          ] as [string, number, number, string][]).map(([label, used, limit, sub]) => {
-            const ratio = used / limit;
-            const level = ratio >= 0.9 ? "critical" : ratio >= 0.7 ? "warning" : "good";
+            ["사진 저장 용량", storage.photo_bytes, "photo_bytes", `사진 ${fmt(storage.photo_count)}개 (원본 + 목록용)`],
+            ["DB 크기", storage.db_bytes, "db_bytes", "게시물 · 프로필 · 알림 등"],
+          ] as [string, number, "photo_bytes" | "db_bytes", string][]).map(([label, used, key, sub]) => {
+            const limit = supa[key]!;
+            const free = plans.find((p) => p.service === "supabase" && p.plan === "free")?.[key];
             return (
-              <div className="card tile" key={label}>
-                <div className="tile-label">{label}</div>
+              <div className="card tile" key={key}>
+                <div className="tile-label"><span>{label}</span><PlanPicker service="supabase" plans={plans} onPick={choosePlan} /></div>
                 <div className="tile-value">{mb(used)}<span>/ {mb(limit)}</span></div>
-                <div className="meter" aria-label={`${PLAN_LABEL} 한도의 ${Math.round(ratio * 100)}%`}>
-                  <div className={`meter-fill ${level}`} style={{ width: `${Math.min(100, ratio * 100)}%` }} />
-                </div>
-                <div className="tile-sub">
-                  {PLAN_LABEL} 한도의 {Math.round(ratio * 100)}%
-                  {level === "critical" && <strong className="status critical"> ▲ 한도 임박</strong>}
-                  {level === "warning" && <strong className="status warning"> ● 주의</strong>}
-                </div>
+                <Meter ratio={used / limit} text="Supabase 한도의" />
+                {supa.plan !== "free" && free && (
+                  <div className={`tile-sub ${used > free ? "status critical" : ""}`}>무료로 내리면 한도 {mb(free)}의 {Math.round((used / free) * 100)}%</div>
+                )}
                 <div className="tile-sub muted">{sub}</div>
               </div>
             );
@@ -152,9 +193,26 @@ export default function UsagePage() {
       <p className="muted small note">
         서버 함수가 외부 API 를 부른 횟수입니다(배포한 날부터 쌓임, API 이름 · 날짜 · 횟수만 저장).
         업체의 과금 단위와 다를 수 있으니 요금은 각 업체 콘솔을 기준으로 보십시오.
-        Open-Meteo 는 업체가 알려 준 호출 수입니다(핀 점수 한 번이 약 13건). 빌드 76까지의 앱은 날씨를 직접 불러 여기에 없고, 네이버 지도 표시도 없습니다.
+        Open-Meteo 는 업체가 알려 준 호출 수입니다(핀 점수 한 번이 약 13건). 제출용 빌드(79) 전의 앱은 날씨를 직접 불러 여기에 거의 없고, 네이버 지도 표시도 없습니다.
+        <br />요금제: Supabase · Open-Meteo 는 이 화면을 열 때 자동으로 확인합니다(Open-Meteo 는 서버에 유료 키가 있으면 유료). Geoapify 는 업체가 알려 주지 않아 바꾸면 위에서 직접 고르십시오.
+        카카오 · 네이버는 무료 몫이고, 넘으면 건당 요금입니다.
       </p>
     </section>
+  );
+}
+
+// 지금 요금제. 무료 · 유료를 서버가 아는 업체(Open-Meteo · Supabase)는 유료 단계가 여럿일 때만 고를 수 있음
+function PlanPicker({ service, plans, onPick }: { service: string; plans: Plan[]; onPick: (service: string, plan: string) => void }) {
+  const mine = plans.filter((p) => p.service === service);
+  const now = mine.find((p) => p.active);
+  if (!now) return null;
+  const auto = service === "open-meteo" || service === "supabase";
+  const choices = !auto ? mine : now.plan === "free" ? [] : mine.filter((p) => p.plan !== "free");
+  if (choices.length < 2) return <span className="plan">{now.label}</span>;
+  return (
+    <select className="plan" aria-label="요금제" value={now.plan} onChange={(e) => onPick(service, e.target.value)}>
+      {choices.map((p) => <option key={p.plan} value={p.plan}>{p.label}</option>)}
+    </select>
   );
 }
 

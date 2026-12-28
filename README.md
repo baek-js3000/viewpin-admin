@@ -4,7 +4,7 @@
 
 - 공개용 publishable 키만 씀(`src/config.ts`). **secret · service_role 키는 넣지 않음** — 데이터는 RLS 가 운영자에게만 내줌
 - 로그인: 구글(Supabase Auth). 운영자가 아니면 바로 로그아웃
-- 화면: API 호출량(`api_usage_daily`, geo 함수가 셈) · 게시물(전체 보기 · 검색 · 숨기기 / 숨김 풀기 / 삭제) · 신고(게시물별 묶음 → 같은 조치)
+- 화면: API 호출량(`api_usage_daily`, geo · weather 함수가 셈. 요금제 · 한도는 서버 표 `api_plans` — `../photo_spot_map/supabase/api_plans.sql`) · 게시물(전체 보기 · 검색 · 숨기기 / 숨김 풀기 / 삭제) · 신고(게시물별 묶음 → 같은 조치)
 - 숨김: `spots.hidden_at`. 숨긴 게시물은 앱에서 작성자 본인과 운영자에게만 보임(RLS). 삭제는 사진 · 신고 · 좋아요 · 북마크까지 지움
 
 ## 처음 한 번
