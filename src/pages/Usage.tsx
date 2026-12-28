@@ -128,6 +128,7 @@ export default function UsagePage() {
               <div className="tile-value">{fmt(calls)}<span>건</span></div>
               {quota && <Meter ratio={quota.ratio} text={`${quota.per} 한도 ${fmt(quota.limit)}건의`} />}
               <div className="tile-sub muted">이번 달 {fmt(month)}건{errs ? ` · 오늘 실패 ${fmt(errs)}건` : ""}</div>
+              {g.note && <div className="tile-sub muted">{g.note}</div>}
             </div>
           );
         })}
@@ -191,11 +192,13 @@ export default function UsagePage() {
       )}
 
       <p className="muted small note">
-        서버 함수가 외부 API 를 부른 횟수입니다(배포한 날부터 쌓임, API 이름 · 날짜 · 횟수만 저장).
+        네이버 지도를 뺀 나머지는 서버 함수가 외부 API 를 부른 횟수입니다(배포한 날부터 쌓임, API 이름 · 날짜 · 횟수만 저장).
         업체의 과금 단위와 다를 수 있으니 요금은 각 업체 콘솔을 기준으로 보십시오.
-        Open-Meteo 는 업체가 알려 준 호출 수입니다(핀 점수 한 번이 약 13건). 제출용 빌드(79) 전의 앱은 날씨를 직접 불러 여기에 거의 없고, 네이버 지도 표시도 없습니다.
+        Open-Meteo 는 업체가 알려 준 호출 수입니다(핀 점수 한 번이 약 13건). 제출용 빌드(79) 전의 앱은 날씨를 직접 불러 여기에 거의 없습니다.
+        <br />네이버 지도는 앱이 네이버를 직접 불러 서버에서 셀 수 없습니다. 빌드 79부터 '사용 통계 보내기'에 동의한 사용자의 앱이 지도를 연 횟수만 보내므로 실제보다 적습니다.
+        정확한 사용량과 한도 알림은 네이버 클라우드 콘솔(Maps &gt; Application)에서 보십시오.
         <br />요금제: Supabase · Open-Meteo 는 이 화면을 열 때 자동으로 확인합니다(Open-Meteo 는 서버에 유료 키가 있으면 유료). Geoapify 는 업체가 알려 주지 않아 바꾸면 위에서 직접 고르십시오.
-        카카오 · 네이버는 무료 몫이고, 넘으면 건당 요금입니다.
+        카카오 · 네이버는 무료 몫이고, 넘으면 건당 요금입니다(네이버 주소 검색 · 좌표 → 주소는 각각 월 300만 건이 무료인데, 여기서는 둘을 더해 300만 건과 비교합니다).
       </p>
     </section>
   );
