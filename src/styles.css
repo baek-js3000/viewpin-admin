@@ -112,7 +112,7 @@ h2 { font-size: 17px; margin: 0; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 th { font-weight: 600; vertical-align: bottom; }
-td.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .reports { display: grid; gap: 12px; }
 .report { display: flex; gap: 16px; }

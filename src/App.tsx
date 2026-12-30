@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import FeaturesPage from "./pages/Features";
+import ShootScoresPage from "./pages/ShootScores";
 import UsagePage from "./pages/Usage";
 import ReportsPage from "./pages/Reports";
 import PostsPage from "./pages/Posts";
@@ -15,8 +16,8 @@ import { loadInboxCounts } from "./inbox";
 
 const isAdmin = (s: Session | null) => s?.user?.app_metadata?.role === "admin";
 
-type Tab = "stats" | "features" | "usage" | "posts" | "reports" | "inquiries" | "users" | "announcements" | "log" | "promo";
-const TABS: [Tab, string][] = [["stats", "현황"], ["features", "사용 통계"], ["usage", "API 호출량"], ["posts", "게시물"], ["reports", "신고"], ["inquiries", "문의"], ["users", "사용자"], ["announcements", "공지"], ["log", "조치 기록"], ["promo", "출시 혜택"]];
+type Tab = "stats" | "features" | "scores" | "usage" | "posts" | "reports" | "inquiries" | "users" | "announcements" | "log" | "promo";
+const TABS: [Tab, string][] = [["stats", "현황"], ["features", "사용 통계"], ["scores", "점수 기록"], ["usage", "API 호출량"], ["posts", "게시물"], ["reports", "신고"], ["inquiries", "문의"], ["users", "사용자"], ["announcements", "공지"], ["log", "조치 기록"], ["promo", "출시 혜택"]];
 const tabFromHash = (): Tab => (TABS.find(([k]) => `#${k}` === location.hash)?.[0] ?? "stats");
 
 export default function App() {
@@ -108,6 +109,7 @@ export default function App() {
       <main>
         {tab === "stats" && <StatsPage go={setTab} />}
         {tab === "features" && <FeaturesPage />}
+        {tab === "scores" && <ShootScoresPage />}
         {tab === "usage" && <UsagePage />}
         {tab === "posts" && <PostsPage notify={setToast} />}
         {tab === "reports" && <ReportsPage notify={setToast} onInbox={refreshInbox} />}
