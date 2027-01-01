@@ -4,7 +4,7 @@ import { BarChart } from "./Usage";
 
 // 점수 기록 (앱 supabase/score_votes.sql 의 admin_score_votes): 사용자가 '점수 보정에 보태기'를 켠 답을 모아 봄. 누가 적었는지는 오지 않음
 type Gap = { gap: number | null; days: number };
-type Kind = { kind: string; votes: number; people: number; places: number; days: number; gap: number | null; a0: number; a1: number; a2: number; a3: number; a4: number; better: number; worse: number; by_forecast: number; by_formula: number; by_unknown: number };
+type Kind = { kind: string; votes: number; people: number; places: number; days: number; gap: number | null; a0: number; a1: number; a2: number; a3: number; a4: number; s0: number; s1: number; s2: number; s3: number; s4: number; better: number; worse: number; by_forecast: number; by_formula: number; by_unknown: number };
 type Band = { kind: string; band: number; votes: number; hits: number; gap: number | null };
 type Weather = { kind: string; a: number; b: number; votes: number; hits: number; days: number; gap: number | null };
 type Spot = { spot_id: string; title: string | null; region: string | null; votes: number; people: number; hits: number; days: number; last: string; gaps: Record<string, Gap> };
@@ -12,6 +12,7 @@ type Data = { votes: number; people: number; places: number; loose: number; dail
 
 const KINDS: [string, string][] = [["sunrise", "일출"], ["sunset", "일몰"], ["stars", "은하수 · 별"], ["cloudSea", "운해"]];
 const ANSWERS = ["매우 안 맞음", "안 맞음", "보통", "맞음", "매우 맞음"];
+const SKIES = ["매우 나쁨", "나쁨", "보통", "좋음", "매우 좋음"];
 const BANDS = ["0~19점", "20~39점", "40~59점", "60~79점", "80~100점"];
 // 비슷한 날씨 칸 이름 (score_votes.sql 의 a · b 와 같은 순서)
 const LOW = ["낮은 구름 0~20%", "낮은 구름 30~40%", "낮은 구름 50% 이상"];
@@ -115,6 +116,20 @@ export default function ShootScoresPage() {
             </table>
           </div>
 
+          <div className="section-head"><h2>실제로 어땠는지</h2></div>
+          <div className="card table-wrap" style={{ marginBottom: 28 }}>
+            <table>
+              <thead><tr><th>종류</th>{SKIES.map((a) => <th className="num" key={a}>{a}</th>)}</tr></thead>
+              <tbody>
+                {kinds.map(({ k, label, row: r }) => {
+                  const sky = r ? [r.s0, r.s1, r.s2, r.s3, r.s4] : [0, 0, 0, 0, 0];
+                  const total = sky.reduce((a, b) => a + b, 0);
+                  return <tr key={k}><td>{label}</td>{sky.map((n, i) => <td className="num" key={i}>{fmt(n)} <span className="muted">{pct(n, total)}</span></td>)}</tr>;
+                })}
+              </tbody>
+            </table>
+          </div>
+
           <div className="section-head"><h2>점수대별 (보정 전 점수)</h2></div>
           <div className="card table-wrap" style={{ marginBottom: 28 }}>
             <table>
@@ -186,6 +201,7 @@ export default function ShootScoresPage() {
 
       <p className="muted small note">
         앱에서 점수를 적으며 '점수 보정에 보태기'를 켠 기록입니다(프리미엄). 누가 적었는지는 여기에도 보이지 않습니다. 게시물과 이어지지 않은 핀은 자리 없이 시 · 도 이름과 날씨 값만 옵니다.
+        사용자는 실제로 어땠는지(매우 나쁨 ~ 매우 좋음)를 고르고, 맞음 정도는 앱이 그때 보인 점수와 비교해 정합니다(매우 나쁨 0~19 · 나쁨 20~39 · 보통 40~69 · 좋음 70~84 · 매우 좋음 85~100점, 벗어난 만큼 10점마다 한 단계씩 내려감). 버전 81까지의 기록은 맞음 정도를 직접 고른 것이라 '실제로 어땠는지'에는 없습니다.
         차이는 실제가 보정 전 점수보다 얼마나 높았는지의 어림값입니다(안 맞음 4점 · 매우 안 맞음 8점). 같은 날 여러 명이 틀렸다고 해도 그날 예보가 한 번 틀린 것이라 자리(게시물, 없으면 시 · 도)와 날짜로 먼저 평균을 냅니다.
         예보 탓은 그날 날씨로 다시 계산하니 점수가 답한 쪽으로 10점 넘게 움직인 것입니다. 계산식을 고칠 일이 아니라서 평균 차이와 보정 제안에서 뺍니다.
         보정 제안은 기록한 날이 적을수록 0에 가깝게 줄인 값이며, {ENOUGH}일치가 모이기 전에는 참고만 하십시오. 지금은 보기만 하고, 앱 점수에는 아직 들어가지 않습니다.
